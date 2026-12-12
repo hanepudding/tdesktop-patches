@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:25:26 +0800
+Subject: [PATCH 6/9] feat(translate): drop premium() from
+ LanguageBox::setupTop
+
+The whole-chat translation toggle is no longer locked and no longer
+opens the Premium preview when switched on.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Telegram/SourceFiles/boxes/language_box.cpp | 21 ++-------------------
+ 1 file changed, 2 insertions(+), 19 deletions(-)
+
+diff --git a/Telegram/SourceFiles/boxes/language_box.cpp b/Telegram/SourceFiles/boxes/language_box.cpp
+index bbaf11d069..862173fd39 100644
+--- a/Telegram/SourceFiles/boxes/language_box.cpp
++++ b/Telegram/SourceFiles/boxes/language_box.cpp
+@@ -1608,33 +1608,16 @@ void LanguageBox::setupTop(not_null<Ui::VerticalLayout*> container) {
+ 	}
+ 
+ 	using namespace rpl::mappers;
+-	auto premium = Data::AmPremiumValue(&_controller->session());
+ 	const auto translateChat = container->add(object_ptr<Ui::SettingsButton>(
+ 		container,
+ 		tr::lng_translate_settings_chat(),
+ 		st::settingsButtonNoIconLocked
+-	))->toggleOn(rpl::merge(
+-		rpl::combine(
+-			Core::App().settings().translateChatEnabledValue(),
+-			rpl::duplicate(premium),
+-			_1 && _2),
+-		_translateChatTurnOff.events()));
++	))->toggleOn(Core::App().settings().translateChatEnabledValue());
+ 	_translateChatsToggle = translateChat;
+-	std::move(premium) | rpl::on_next([=](bool value) {
+-		translateChat->setToggleLocked(!value);
+-	}, translateChat->lifetime());
+ 
+ 	translateChat->toggledValue(
+ 	) | rpl::filter([=](bool checked) {
+-		const auto premium = _controller->session().premium();
+-		if (checked && !premium) {
+-			ShowPremiumPreviewToBuy(
+-				_controller,
+-				PremiumFeature::RealTimeTranslation);
+-			_translateChatTurnOff.fire(false);
+-		}
+-		return premium
+-			&& (checked != Core::App().settings().translateChatEnabled());
++		return (checked != Core::App().settings().translateChatEnabled());
+ 	}) | rpl::on_next([=](bool checked) {
+ 		Core::App().settings().setTranslateChatEnabled(checked);
+ 		Core::App().saveSettingsDelayed();

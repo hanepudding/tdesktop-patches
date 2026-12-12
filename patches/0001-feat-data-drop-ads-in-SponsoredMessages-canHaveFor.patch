@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 20:57:49 +0800
+Subject: [PATCH 1/9] feat(data): drop ads in SponsoredMessages::canHaveFor
+
+Both overloads return false, so channel, bot and video sponsored
+messages are never requested or injected.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../data/components/sponsored_messages.cpp           | 12 +++---------
+ 1 file changed, 3 insertions(+), 9 deletions(-)
+
+diff --git a/Telegram/SourceFiles/data/components/sponsored_messages.cpp b/Telegram/SourceFiles/data/components/sponsored_messages.cpp
+index ead2e7fe6a..f7d527eb71 100644
+--- a/Telegram/SourceFiles/data/components/sponsored_messages.cpp
++++ b/Telegram/SourceFiles/data/components/sponsored_messages.cpp
+@@ -299,18 +299,12 @@ HistoryItem *SponsoredMessages::injectItem(
+ 	return entryIt->item.get();
+ }
+ 
+-bool SponsoredMessages::canHaveFor(not_null<History*> history) const {
+-	if (history->peer->isChannel()) {
+-		return true;
+-	} else if (const auto user = history->peer->asUser()) {
+-		return user->isBot();
+-	}
++bool SponsoredMessages::canHaveFor(not_null<History*>) const {
+ 	return false;
+ }
+ 
+-bool SponsoredMessages::canHaveFor(not_null<HistoryItem*> item) const {
+-	return item->history()->peer->isBroadcast()
+-		&& item->isRegular();
++bool SponsoredMessages::canHaveFor(not_null<HistoryItem*>) const {
++	return false;
+ }
+ 
+ bool SponsoredMessages::isTopBarFor(not_null<History*> history) const {

@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:25:27 +0800
+Subject: [PATCH 7/9] feat(translate): drop premium() from Filler::addTranslate
+
+The chat menu offers translation whenever translateChatEnabled is on.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Telegram/SourceFiles/window/window_peer_menu.cpp | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 12de74065b..00851d0499 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -1128,7 +1128,6 @@ void Filler::addExportChat() {
+ 
+ void Filler::addTranslate() {
+ 	if (_peer->translationFlag() != PeerData::TranslationFlag::Disabled
+-		|| !_peer->session().premium()
+ 		|| !Core::App().settings().translateChatEnabled()) {
+ 		return;
+ 	}

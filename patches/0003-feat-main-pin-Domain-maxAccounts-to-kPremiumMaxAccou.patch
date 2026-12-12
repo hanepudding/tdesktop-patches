@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 02:16:10 +0800
+Subject: [PATCH 3/9] feat(main): pin Domain::maxAccounts to
+ kPremiumMaxAccounts
+
+Every client gets six account slots regardless of how many logged-in
+accounts have Premium. Six stays the cap because storage_domain.cpp
+rejects tdata with more than kPremiumMaxAccounts accounts, so official
+builds can still read the same tdata.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Telegram/SourceFiles/main/main_domain.cpp | 8 +-------
+ 1 file changed, 1 insertion(+), 7 deletions(-)
+
+diff --git a/Telegram/SourceFiles/main/main_domain.cpp b/Telegram/SourceFiles/main/main_domain.cpp
+index 8243e7de0d..7725b1d2ea 100644
+--- a/Telegram/SourceFiles/main/main_domain.cpp
++++ b/Telegram/SourceFiles/main/main_domain.cpp
+@@ -628,13 +628,7 @@ void Domain::scheduleWriteAccounts() {
+ }
+ 
+ int Domain::maxAccounts() const {
+-	const auto premiumCount = ranges::count_if(accounts(), [](
+-			const Main::Domain::AccountWithIndex &d) {
+-		return d.account->sessionExists()
+-			&& (d.account->session().premium()
+-				|| d.account->session().isTestMode());
+-	});
+-	return std::min(int(premiumCount) + kMaxAccounts, kPremiumMaxAccounts);
++	return kPremiumMaxAccounts;
+ }
+ 
+ rpl::producer<int> Domain::maxAccountsChanges() const {

@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:25:27 +0800
+Subject: [PATCH 9/9] feat(speech): drop premium() from
+ Speech::Catalog::supported
+
+On-device voice transcription is offered whenever the server gate is
+enabled or premium.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Telegram/SourceFiles/speech/speech_catalog.cpp | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/Telegram/SourceFiles/speech/speech_catalog.cpp b/Telegram/SourceFiles/speech/speech_catalog.cpp
+index cad48768c5..d9c153da5b 100644
+--- a/Telegram/SourceFiles/speech/speech_catalog.cpp
++++ b/Telegram/SourceFiles/speech/speech_catalog.cpp
+@@ -225,8 +225,7 @@ bool Catalog::supported(not_null<Main::Session*> session) const {
+ 		return false;
+ 	}
+ 	const auto gate = session->appConfig().speechToText();
+-	return (gate == u"enabled"_q)
+-		|| (gate == u"premium"_q && session->premium());
++	return (gate == u"enabled"_q) || (gate == u"premium"_q);
+ }
+ 
+ rpl::producer<bool> Catalog::supportedValue(

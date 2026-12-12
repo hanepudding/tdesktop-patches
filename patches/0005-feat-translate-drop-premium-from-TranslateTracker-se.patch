@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 03:25:26 +0800
+Subject: [PATCH 5/9] feat(translate): drop premium() from
+ TranslateTracker::setup
+
+Language tracking for whole-chat translation follows
+translateChatEnabled alone. Requests still go through
+messages.translateText, which the server already serves to
+non-Premium accounts for single messages.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../view/history_view_translate_tracker.cpp       | 15 +--------------
+ 1 file changed, 1 insertion(+), 14 deletions(-)
+
+diff --git a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
+index e3d7f6e71a..7f72721ca3 100644
+--- a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
+@@ -54,20 +54,7 @@ void TranslateTracker::setup() {
+ 	const auto peer = _history->peer;
+ 	peer->updateFull();
+ 
+-	const auto channel = peer->asChannel();
+-	auto autoTranslationValue = (channel
+-		? (channel->flagsValue() | rpl::type_erased)
+-		: rpl::single(Data::Flags<ChannelDataFlags>::Change({}, {}))
+-		) | rpl::map([=](Data::Flags<ChannelDataFlags>::Change data) {
+-		return (data.value & ChannelDataFlag::AutoTranslation);
+-	}) | rpl::distinct_until_changed();
+-
+-	using namespace rpl::mappers;
+-	_trackingLanguage = rpl::combine(
+-		Core::App().settings().translateChatEnabledValue(),
+-		Data::AmPremiumValue(&_history->session()),
+-		std::move(autoTranslationValue),
+-		_1 && (_2 || _3));
++	_trackingLanguage = Core::App().settings().translateChatEnabledValue();
+ 	_trackingLanguage.value() | rpl::on_next([=](bool tracking) {
+ 		_trackingLifetime.destroy();
+ 		if (tracking) {

@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 00:59:21 +0800
+Subject: [PATCH 2/9] feat(api): drop ads in NewsFeed::requestAds,
+ PeerSearch::request
+
+requestAds no longer requests feed sponsored messages, and search
+marks sponsoredReady without calling requestSponsored, so neither
+the news feed nor peer search shows sponsored entries.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Telegram/SourceFiles/api/api_news_feed.cpp   | 22 +-------------------
+ Telegram/SourceFiles/api/api_peer_search.cpp |  7 +------
+ 2 files changed, 2 insertions(+), 27 deletions(-)
+
+diff --git a/Telegram/SourceFiles/api/api_news_feed.cpp b/Telegram/SourceFiles/api/api_news_feed.cpp
+index 8b64d3be6c..11db36bff1 100644
+--- a/Telegram/SourceFiles/api/api_news_feed.cpp
++++ b/Telegram/SourceFiles/api/api_news_feed.cpp
+@@ -351,27 +351,7 @@ void NewsFeed::requestForYou(int limit) {
+ 	}).send();
+ }
+ 
+-void NewsFeed::requestAds(Fn<void(Data::SponsoredForNews&&)> done) {
+-	if (_adsRequestId || _adsFinished || !_query.isEmpty()) {
+-		return;
+-	}
+-	using Flag = MTPfeed_getSponsoredMessages::Flag;
+-	_adsRequestId = _api.request(MTPfeed_GetSponsoredMessages(
+-		MTP_flags((_type == NewsFeedType::ForYou) ? Flag::f_for_you : Flag())
+-	)).done([=](const MTPmessages_SponsoredMessages &result) {
+-		_adsRequestId = 0;
+-		auto batch = _session->sponsoredMessages().parseForNews(result);
+-		if (batch.list.empty()) {
+-			_adsFinished = true;
+-		}
+-		done(std::move(batch));
+-	}).fail([=](const MTP::Error &error) {
+-		_adsRequestId = 0;
+-		_adsFinished = true;
+-		if (!CloseNewsOnError(_session, error)) {
+-			done(Data::SponsoredForNews());
+-		}
+-	}).handleAllErrors().send();
++void NewsFeed::requestAds(Fn<void(Data::SponsoredForNews&&)>) {
+ }
+ 
+ bool NewsFeed::loading() const {
+diff --git a/Telegram/SourceFiles/api/api_peer_search.cpp b/Telegram/SourceFiles/api/api_peer_search.cpp
+index 636d4bc8f2..053793ce18 100644
+--- a/Telegram/SourceFiles/api/api_peer_search.cpp
++++ b/Telegram/SourceFiles/api/api_peer_search.cpp
+@@ -54,12 +54,7 @@ void PeerSearch::request(
+ 	}
+ 	cache.requested = true;
+ 	cache.result.query = _query;
+-	if (_type != Type::WithSponsored
+-		|| _query.size() < kMinSponsoredQueryLength) {
+-		cache.sponsoredReady = true;
+-	} else {
+-		requestSponsored();
+-	}
++	cache.sponsoredReady = true;
+ 	requestPeers();
+ }
+ 

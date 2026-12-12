@@ -20,12 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The libraries and the object files do not fit on the runner's disk
+      # uncompressed. Subdirectories inherit the attribute when created.
+      - name: Create compressed build directory
+        run: |
+          mkdir C:\TBuild
+          compact /c C:\TBuild
+          mkdir C:\TBuild\Libraries C:\TBuild\ThirdParty
+
       - name: Clone tdesktop and apply patches
         shell: bash
         run: |
           git config --global user.name "tdesktop-patches"
           git config --global user.email "build@localhost"
-          mkdir -p /c/TBuild/Libraries /c/TBuild/ThirdParty
           git clone --depth 1 --branch "$UPSTREAM_TAG" --recursive --shallow-submodules \
             https://github.com/telegramdesktop/tdesktop.git /c/TBuild/tdesktop
           cd /c/TBuild/tdesktop
@@ -77,11 +84,8 @@ jobs:
           key: libraries-${{ env.PREPARE_HASH }}
           restore-keys: libraries-
 
-      # Qt's precompiled headers take 25 GB uncompressed, which together with
-      # the other libraries fills the runner's disk.
       - name: Build libraries
         run: |
-          compact /c C:\TBuild\Libraries
           call "%VCVARS%" 10.0.26100.0 -vcvars_ver=14.44 || exit /b 1
           nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
           nuget sources Add -Source https://api.nuget.org/v3/index.json
@@ -113,13 +117,15 @@ jobs:
           path: C:\TBuild\Libraries
           key: libraries-${{ env.PREPARE_HASH }}
 
-      # An empty debug information format keeps the object files small: with
-      # debug information they take 31 GB. MSBuild's default parallelism runs
-      # out of memory (C1060) on the 16 GB runner, hence Ninja with 4 jobs.
+      # MSBuild's default parallelism runs out of memory (C1060) on the 16 GB
+      # runner, hence Ninja with 4 jobs. Ninja does not pass /Zc:inline, which
+      # MSBuild does by default; without it unreferenced template code stays in
+      # the object files and the link runs out of disk space (LNK1180).
       - name: Build Telegram
         run: |
           call "%VCVARS%" 10.0.26100.0 -vcvars_ver=14.44 || exit /b 1
           cd /d C:\TBuild\tdesktop\Telegram
+          set CXXFLAGS=/Zc:inline
           call configure.bat -G "Ninja Multi-Config" ^
             -D TDESKTOP_API_ID=2040 ^
             -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 ^
@@ -127,6 +133,11 @@ jobs:
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON || exit /b 1
           cmake --build ..\out --config Release --target Telegram --parallel 4 || exit /b 1
+
+      - name: Report free disk space
+        if: always()
+        shell: bash
+        run: df -h /c
 
       - uses: actions/upload-artifact@v7
         with:

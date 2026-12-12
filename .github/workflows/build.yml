@@ -1,0 +1,135 @@
+name: Build
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_TAG: v7.5.3
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Clone tdesktop and apply patches
+        shell: bash
+        run: |
+          git config --global user.name "tdesktop-patches"
+          git config --global user.email "build@localhost"
+          mkdir -p /c/TBuild/Libraries /c/TBuild/ThirdParty
+          git clone --depth 1 --branch "$UPSTREAM_TAG" --recursive --shallow-submodules \
+            https://github.com/telegramdesktop/tdesktop.git /c/TBuild/tdesktop
+          cd /c/TBuild/tdesktop
+          git am --3way "$(cygpath -u "$GITHUB_WORKSPACE")"/patches/*.patch
+          echo "PREPARE_HASH=$(cat Telegram/build/prepare/*.py Telegram/build/qt_version.py | sha256sum | cut -c1-16)" >> "$GITHUB_ENV"
+
+      # breakpad needs the ATL headers of the 14.44 toolset, and the runner
+      # image only ships ATL for the current toolset.
+      - name: Install ATL for the 14.44 toolset
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -property installationPath
+          $setup = Start-Process "$installer\setup.exe" -Wait -PassThru -ArgumentList @(
+            'modify', '--installPath', "`"$vs`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL',
+            '--quiet', '--norestart', '--nocache')
+          if ($setup.ExitCode -notin 0, 3010) { throw "setup.exe exited with $($setup.ExitCode)" }
+          if (-not (Test-Path "$vs\VC\Tools\MSVC\14.44.*\atlmfc\include\atlbase.h")) { throw "No ATL headers for 14.44" }
+          "VCVARS=$vs\VC\Auxiliary\Build\vcvars64.bat" >> $env:GITHUB_ENV
+
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          $before = (Get-PSDrive C).Free / 1GB
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
+            "C:\Android", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "C:\ghcup", "C:\cabal", `
+            "C:\vcpkg", "C:\Program Files\LLVM", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", `
+            "C:\tools", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\rtools*", `
+            "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "C:\ProgramData\Package Cache", `
+            "C:\hostedtoolcache\windows\Go*", "C:\hostedtoolcache\windows\Ruby*", `
+            "C:\hostedtoolcache\windows\PyPy*", "C:\hostedtoolcache\windows\Java_*"
+          '{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB)
+          exit 0
+
+      - name: Restore ThirdParty
+        id: third-party
+        uses: actions/cache/restore@v6
+        with:
+          path: C:\TBuild\ThirdParty
+          key: third-party-${{ env.PREPARE_HASH }}
+          restore-keys: third-party-
+
+      - name: Restore Libraries
+        id: libraries
+        uses: actions/cache/restore@v6
+        with:
+          path: C:\TBuild\Libraries
+          key: libraries-${{ env.PREPARE_HASH }}
+          restore-keys: libraries-
+
+      # Qt's precompiled headers take 25 GB uncompressed, which together with
+      # the other libraries fills the runner's disk.
+      - name: Build libraries
+        run: |
+          compact /c C:\TBuild\Libraries
+          call "%VCVARS%" 10.0.26100.0 -vcvars_ver=14.44 || exit /b 1
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json
+          set CARGO_INCREMENTAL=0
+          call C:\TBuild\tdesktop\Telegram\build\prepare\win.bat silent || exit /b 1
+
+      - name: Prune libraries
+        shell: bash
+        run: |
+          df -h /c
+          bash /c/TBuild/tdesktop/Telegram/build/libraries_prune.sh /c/TBuild/Libraries/win64 tdesktop_rust/out \
+            -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' \
+            -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' \
+            -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' \
+            -o -path '*/src/wallet_engine/*'
+          df -h /c
+
+      - name: Save ThirdParty
+        if: steps.third-party.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: C:\TBuild\ThirdParty
+          key: third-party-${{ env.PREPARE_HASH }}
+
+      - name: Save Libraries
+        if: steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: C:\TBuild\Libraries
+          key: libraries-${{ env.PREPARE_HASH }}
+
+      # An empty debug information format keeps the object files small: with
+      # debug information they take 31 GB. MSBuild's default parallelism runs
+      # out of memory (C1060) on the 16 GB runner, hence Ninja with 4 jobs.
+      - name: Build Telegram
+        run: |
+          call "%VCVARS%" 10.0.26100.0 -vcvars_ver=14.44 || exit /b 1
+          cd /d C:\TBuild\tdesktop\Telegram
+          call configure.bat -G "Ninja Multi-Config" ^
+            -D TDESKTOP_API_ID=2040 ^
+            -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 ^
+            -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON || exit /b 1
+          cmake --build ..\out --config Release --target Telegram --parallel 4 || exit /b 1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Telegram-${{ env.UPSTREAM_TAG }}
+          path: C:\TBuild\tdesktop\out\Release\Telegram.exe
+          if-no-files-found: error

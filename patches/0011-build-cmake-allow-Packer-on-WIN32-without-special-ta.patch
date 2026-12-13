@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 14:10:31 +0800
+Subject: [PATCH 11/12] build(cmake): allow Packer on WIN32 without special
+ target
+
+The update package is packed by the same build that compiles the app.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Telegram/CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 6b8af6b..8cc725e 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3409,7 +3409,7 @@ if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_wins
+         )
+     endif()
+ 
+-    if (DESKTOP_APP_SPECIAL_TARGET)
++    if (WIN32 OR DESKTOP_APP_SPECIAL_TARGET)
+         add_executable(Packer)
+         init_target(Packer)
+ 

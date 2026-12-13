@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanep <62378693+hanepudding@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 14:10:31 +0800
+Subject: [PATCH 10/12] feat(core): pin HttpChecker::start to GitHub, drop
+ MtpChecker
+
+Updates come from the latest release of hanepudding/tdesktop-patches.
+The server config overwrites tdata/prefix, so the address is a constant.
+The Telegram feed channel only carries official packages, which fail
+verification against the bundled keys after a full download.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ Telegram/SourceFiles/core/update_checker.cpp | 13 +++----------
+ 1 file changed, 3 insertions(+), 10 deletions(-)
+
+diff --git a/Telegram/SourceFiles/core/update_checker.cpp b/Telegram/SourceFiles/core/update_checker.cpp
+index 8ac7abf..072c294 100644
+--- a/Telegram/SourceFiles/core/update_checker.cpp
++++ b/Telegram/SourceFiles/core/update_checker.cpp
+@@ -756,11 +756,8 @@ HttpChecker::HttpChecker(bool testing) : Checker(testing) {
+ }
+ 
+ void HttpChecker::start() {
+-	const auto updaterVersion = Platform::AutoUpdateVersion();
+-	const auto path = Local::readAutoupdatePrefix()
+-		+ qstr("/current")
+-		+ (updaterVersion > 1 ? QString::number(updaterVersion) : QString());
+-	auto url = QUrl(path);
++	auto url = QUrl(u"https://github.com/hanepudding/tdesktop-patches"
++		"/releases/latest/download/current"_q);
+ 	DEBUG_LOG(("Update Info: requesting update state"));
+ 	auto request = QNetworkRequest(url);
+ 	// Qt's HTTP/2 backend does not apply the read-buffer limit.
+@@ -1845,11 +1842,7 @@ void Updater::start(bool forceWait) {
+ 				&_httpImplementation,
+ 				std::make_unique<HttpChecker>(_testing));
+ 		}
+-		startImplementation(
+-			&_mtpImplementation,
+-			std::make_unique<MtpChecker>(
+-				LookupCanaryPrivateSession(_session),
+-				_testing));
++		startImplementation(&_mtpImplementation, nullptr);
+ 
+ 		_checking.fire({});
+ 	} else {

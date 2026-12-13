@@ -1,12 +1,21 @@
 name: Build
+run-name: Build ${{ inputs.tag }}
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: tdesktop release tag, for example v7.5.3
+        required: true
 
 permissions:
-  contents: read
+  contents: write
+  issues: write
+
+concurrency: build
 
 env:
-  UPSTREAM_TAG: v7.5.3
+  UPSTREAM_TAG: ${{ inputs.tag }}
 
 jobs:
   windows:
@@ -125,13 +134,13 @@ jobs:
         run: |
           call "%VCVARS%" 10.0.26100.0 -vcvars_ver=14.44 || exit /b 1
           cd /d C:\TBuild\tdesktop\Telegram
-          set CXXFLAGS=/Zc:inline
+          set CXXFLAGS=/Zc:inline /DPACKER_DISABLE_PRIVATE
           call configure.bat -G "Ninja Multi-Config" ^
             -D TDESKTOP_API_ID=2040 ^
             -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627 ^
             -D CMAKE_CONFIGURATION_TYPES=Release ^
             -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
-            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON || exit /b 1
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF || exit /b 1
           cmake --build ..\out --config Release --target Telegram --parallel 4 || exit /b 1
 
       - name: Report free disk space
@@ -142,5 +151,39 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Telegram-${{ env.UPSTREAM_TAG }}
-          path: C:\TBuild\tdesktop\out\Release\Telegram.exe
+          path: |
+            C:\TBuild\tdesktop\out\Release\Telegram.exe
+            C:\TBuild\tdesktop\out\Release\Updater.exe
+            C:\TBuild\tdesktop\out\Release\Packer.exe
+            C:\TBuild\tdesktop\out\Release\modules\x64\TelegramWidgetHelper.exe
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Sign and publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          cd /c/TBuild/tdesktop/out/Release
+          version=$(tr -d '\r' < ../../Telegram/build/version | awk '$1 == "AppVersion" {print $2}')
+          package=td-update-win-x64-$version
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > update.pem
+          ./Packer.exe -path Telegram.exe -path Updater.exe -path modules/x64/TelegramWidgetHelper.exe \
+            -target win64 -version "$version" -channel stable -keys-loc ../../Telegram/Resources/update \
+            -local-key update.pem -local-key-id release
+          rm update.pem
+          echo "$version:https://github.com/$GITHUB_REPOSITORY/releases/download/$UPSTREAM_TAG/$package" > current
+          gh release create "$UPSTREAM_TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "$UPSTREAM_TAG" --notes "Telegram Desktop $UPSTREAM_TAG with the patches in this repository." \
+            Telegram.exe "$package" current
+
+      - name: Open an issue
+        if: ${{ !success() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" \
+            --title "Build $UPSTREAM_TAG failed" \
+            --body "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

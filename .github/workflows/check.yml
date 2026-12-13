@@ -1,0 +1,38 @@
+name: Check upstream
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # GitHub disables the schedule of a public repository after 60 days
+      # without activity; enabling the workflow restarts that period.
+      - name: Keep the schedule enabled
+        run: gh workflow enable check.yml
+
+      # One build per tag: a failed one is not retried every hour.
+      - name: Build a new upstream release
+        run: |
+          tag=$(gh api repos/telegramdesktop/tdesktop/releases/latest --jq .tag_name)
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag is already released"
+            exit 0
+          fi
+          runs=$(gh run list --workflow build.yml --limit 100 --json displayTitle \
+            --jq "map(select(.displayTitle == \"Build $tag\")) | length")
+          if [ "$runs" != 0 ]; then
+            echo "$tag already has a build run"
+            exit 0
+          fi
+          gh workflow run build.yml -f tag="$tag"

@@ -48,6 +48,16 @@ jobs:
           git am --3way "$(cygpath -u "$GITHUB_WORKSPACE")"/patches/*.patch
           echo "PREPARE_HASH=$(cat Telegram/build/prepare/*.py Telegram/build/qt_version.py | sha256sum | cut -c1-16)" >> "$GITHUB_ENV"
 
+      # A new upstream ad request compiles and leaves every patch applicable.
+      # After a mismatch: patch the new request out or accept it, update
+      # ad-requests.txt, and run this workflow again for the tag.
+      - name: Compare ad requests with ad-requests.txt
+        shell: bash
+        run: |
+          cd /c/TBuild/tdesktop
+          grep -roE 'MTP\w+_GetSponsored\w+\(|requestSponsored\(|canHaveFor\(' Telegram/SourceFiles \
+            | LC_ALL=C sort | diff -u --strip-trailing-cr "$(cygpath -u "$GITHUB_WORKSPACE")/ad-requests.txt" -
+
       # breakpad needs the ATL headers of the 14.44 toolset, and the runner
       # image only ships ATL for the current toolset.
       - name: Install ATL for the 14.44 toolset

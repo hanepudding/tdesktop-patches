@@ -1,0 +1,14 @@
+Telegram/SourceFiles/api/api_peer_search.cpp:MTPcontacts_GetSponsoredPeers(
+Telegram/SourceFiles/api/api_peer_search.cpp:requestSponsored(
+Telegram/SourceFiles/api/api_peer_search.h:requestSponsored(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:MTPmessages_GetSponsoredMessages(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:MTPmessages_GetSponsoredMessages(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:canHaveFor(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:canHaveFor(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:canHaveFor(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:canHaveFor(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:canHaveFor(
+Telegram/SourceFiles/data/components/sponsored_messages.cpp:canHaveFor(
+Telegram/SourceFiles/data/components/sponsored_messages.h:canHaveFor(
+Telegram/SourceFiles/data/components/sponsored_messages.h:canHaveFor(
+Telegram/SourceFiles/media/view/media_view_playback_sponsored.cpp:canHaveFor(

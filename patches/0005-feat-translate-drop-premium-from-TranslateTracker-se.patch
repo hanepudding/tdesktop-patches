@@ -11,14 +11,14 @@ non-Premium accounts for single messages.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- .../view/history_view_translate_tracker.cpp       | 15 +--------------
- 1 file changed, 1 insertion(+), 14 deletions(-)
+ .../view/history_view_translate_tracker.cpp        | 14 +-------------
+ 1 file changed, 1 insertion(+), 13 deletions(-)
 
 diff --git a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
-index e3d7f6e71a..7f72721ca3 100644
+index 76cecc750c..11c2cc35fb 100644
 --- a/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
 +++ b/Telegram/SourceFiles/history/view/history_view_translate_tracker.cpp
-@@ -54,20 +54,7 @@ void TranslateTracker::setup() {
+@@ -94,18 +94,8 @@ void TranslateTracker::setup() {
  	const auto peer = _history->peer;
  	peer->updateFull();
  
@@ -30,13 +30,24 @@ index e3d7f6e71a..7f72721ca3 100644
 -		return (data.value & ChannelDataFlag::AutoTranslation);
 -	}) | rpl::distinct_until_changed();
 -
--	using namespace rpl::mappers;
--	_trackingLanguage = rpl::combine(
--		Core::App().settings().translateChatEnabledValue(),
+ 	_tracking = rpl::combine(
+ 		Core::App().settings().translateChatEnabledValue(),
 -		Data::AmPremiumValue(&_history->session()),
 -		std::move(autoTranslationValue),
--		_1 && (_2 || _3));
-+	_trackingLanguage = Core::App().settings().translateChatEnabledValue();
- 	_trackingLanguage.value() | rpl::on_next([=](bool tracking) {
- 		_trackingLifetime.destroy();
- 		if (tracking) {
+ 		rpl::single(
+ 			rpl::empty
+ 		) | rpl::then(_history->session().changes().realtimeHistoryUpdates(
+@@ -115,12 +105,10 @@ void TranslateTracker::setup() {
+ 		}) | rpl::to_empty)
+ 	) | rpl::map([=](
+ 			bool enabled,
+-			bool premium,
+-			const auto &automatic,
+ 			rpl::empty_value) {
+ 		return _history->newsTranslateTo()
+ 			? Tracking::News
+-			: (enabled && (premium || automatic))
++			: enabled
+ 			? Tracking::Chat
+ 			: Tracking::None;
+ 	});
